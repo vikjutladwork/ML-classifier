@@ -2,33 +2,37 @@
 data:
   raw_data_path: "data/raw"
   processed_data_path: "data/processed"
-  image_size: 224  # Reduced from 384 for faster CPU training
+  image_size: 1024  # Process at high resolution
+  patch_size: 384   # Each patch size
+  patch_stride: 320 # Overlap between patches
   train_split: 0.7
   val_split: 0.15
   test_split: 0.15
-  batch_size: 8  # Reduced for CPU
-  num_workers: 2  # Reduced for CPU
+  batch_size: 1     # Must be 1 for variable-size documents
+  num_workers: 0
 
 # Model Configuration
 model:
-  architecture: "efficientnetv2_rw_s"  # Smaller, faster model for CPU
+  architecture: "document_patch"  # Patch-based model
+  backbone: "efficientnetv2_rw_s"  # Efficient backbone for CPU
   pretrained: true
   num_classes: 2
   dropout: 0.3
-  use_ensemble: false  # Start with single model
+  feature_dim: 1280  # EfficientNetV2-S feature dimension
+  use_ensemble: false
   num_ensemble_models: 3
 
 # Training Configuration
 training:
-  epochs: 30  # Reduced from 50
-  learning_rate: 1e-4
-  head_learning_rate: 1e-3
+  epochs: 40
+  learning_rate: 3e-5
+  head_learning_rate: 1e-4
   weight_decay: 0.01
-  warmup_epochs: 2
+  warmup_epochs: 3
   label_smoothing: 0.1
   gradient_clip: 1.0
-  mixed_precision: false  # Disable for CPU
-  early_stopping_patience: 7
+  mixed_precision: false
+  early_stopping_patience: 10
   
 # Loss Configuration
 loss:
@@ -43,19 +47,19 @@ optimization:
   scheduler: "cosine"
   min_lr: 1e-7
 
-# Augmentation
+# Augmentation (lighter for documents)
 augmentation:
-  rotation_limit: 10
-  brightness_limit: 0.2
-  contrast_limit: 0.2
-  blur_limit: 3
-  noise_std: 0.01
+  rotation_limit: 3   # Small rotation for scanned docs
+  brightness_limit: 0.15
+  contrast_limit: 0.15
+  blur_limit: 2
+  noise_std: 0.005
 
 # Inference Configuration
 inference:
   precision_threshold: 0.90
   confidence_threshold_uncertain: 0.70
-  batch_inference: true
+  batch_inference: false  # Process one document at a time
   use_tta: false
 
 # Paths
@@ -66,5 +70,5 @@ paths:
 
 # Hardware
 hardware:
-  device: "cpu"  # Changed from cuda
+  device: "cpu"
   gpu_ids: []

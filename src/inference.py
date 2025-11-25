@@ -46,15 +46,53 @@ class InvoiceInference:
             ToTensorV2()
         ])
     
+    # def preprocess_image(self, image_path: Union[str, Path]) -> torch.Tensor:
+    #     """Load and preprocess a single image"""
+    #     image = cv2.imread(str(image_path))
+    #     image = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
+        
+    #     transformed = self.transform(image=image)
+    #     image_tensor = transformed['image'].unsqueeze(0)
+        
+    #     return image_tensor
+
     def preprocess_image(self, image_path: Union[str, Path]) -> torch.Tensor:
-        """Load and preprocess a single image"""
-        image = cv2.imread(str(image_path))
-        image = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
-        
-        transformed = self.transform(image=image)
-        image_tensor = transformed['image'].unsqueeze(0)
-        
-        return image_tensor
+    """Load and preprocess a single image"""
+    image = cv2.imread(str(image_path))
+    if image is None:
+        raise ValueError(f"Could not load image: {image_path}")
+    
+    image = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
+    
+    # Resize while preserving aspect ratio (same as training)
+    h, w = image.shape[:2]
+    target_size = self.image_size
+    
+    if h > w:
+        new_h = target_size
+        new_w = int(w * (target_size / h))
+    else:
+        new_w = target_size
+        new_h = int(h * (target_size / w))
+    
+    # Ensure divisible by 32
+    new_h = max(32, (new_h // 32) * 32)
+    new_w = max(32, (new_w // 32) * 32)
+    
+    # Resize
+    image = cv2.resize(image, (new_w, new_h), interpolation=cv2.INTER_LANCZOS4)
+    
+    # Pad to square (white background for documents)
+    max_dim = max(new_h, new_w)
+    padded = np.ones((max_dim, max_dim, 3), dtype=np.uint8) * 255
+    padded[:new_h, :new_w] = image
+    image = padded
+    
+    # Apply transforms
+    transformed = self.transform(image=image)
+    image_tensor = transformed['image'].unsqueeze(0)
+    
+    return image_tensor
     
     @torch.no_grad()
     def predict_single(self, image_path: Union[str, Path]) -> dict:

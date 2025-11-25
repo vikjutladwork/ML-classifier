@@ -85,74 +85,140 @@ class Trainer:
         self.current_step = 0
         self.warmup_steps = warmup_steps
     
+    # def train_epoch(self, train_loader, epoch):
+    #     """Train for one epoch"""
+    #     self.model.train()
+    #     running_loss = 0.0
+    #     all_preds = []
+    #     all_labels = []
+        
+    #     pbar = tqdm(train_loader, desc=f"Epoch {epoch+1} [Train]")
+        
+    #     for batch_idx, (images, labels) in enumerate(pbar):
+    #         images = images.to(self.device)
+    #         labels = labels.to(self.device)
+            
+    #         # Forward pass with mixed precision
+    #         if self.use_amp:
+    #             with autocast():
+    #                 outputs = self.model(images)
+    #                 loss = self.criterion(outputs, labels)
+                
+    #             # Backward pass
+    #             self.optimizer.zero_grad()
+    #             self.scaler.scale(loss).backward()
+                
+    #             # Gradient clipping
+    #             self.scaler.unscale_(self.optimizer)
+    #             torch.nn.utils.clip_grad_norm_(
+    #                 self.model.parameters(),
+    #                 self.config['training']['gradient_clip']
+    #             )
+                
+    #             self.scaler.step(self.optimizer)
+    #             self.scaler.update()
+    #         else:
+    #             outputs = self.model(images)
+    #             loss = self.criterion(outputs, labels)
+                
+    #             self.optimizer.zero_grad()
+    #             loss.backward()
+    #             torch.nn.utils.clip_grad_norm_(
+    #                 self.model.parameters(),
+    #                 self.config['training']['gradient_clip']
+    #             )
+    #             self.optimizer.step()
+            
+    #         # Learning rate scheduling
+    #         if self.current_step < self.warmup_steps:
+    #             self.warmup_scheduler.step()
+    #         else:
+    #             self.scheduler.step()
+            
+    #         self.current_step += 1
+            
+    #         # Metrics
+    #         running_loss += loss.item()
+    #         preds = torch.argmax(outputs, dim=1)
+    #         all_preds.extend(preds.cpu().numpy())
+    #         all_labels.extend(labels.cpu().numpy())
+            
+    #         # Update progress bar
+    #         pbar.set_postfix({'loss': f'{loss.item():.4f}'})
+        
+    #     # Epoch metrics
+    #     epoch_loss = running_loss / len(train_loader)
+    #     epoch_precision = precision_score(all_labels, all_preds, average='binary')
+    #     epoch_recall = recall_score(all_labels, all_preds, average='binary')
+    #     epoch_f1 = f1_score(all_labels, all_preds, average='binary')
+        
+    #     return epoch_loss, epoch_precision, epoch_recall, epoch_f1
+    
     def train_epoch(self, train_loader, epoch):
-        """Train for one epoch"""
-        self.model.train()
-        running_loss = 0.0
-        all_preds = []
-        all_labels = []
+    """Train for one epoch"""
+    self.model.train()
+    running_loss = 0.0
+    all_preds = []
+    all_labels = []
+    
+    pbar = tqdm(train_loader, desc=f"Epoch {epoch+1} [Train]")
+    
+    for batch_idx, (images, labels) in enumerate(pbar):
+        images = images.to(self.device)
+        labels = labels.to(self.device)
         
-        pbar = tqdm(train_loader, desc=f"Epoch {epoch+1} [Train]")
+        # Forward pass (no mixed precision for CPU)
+        outputs = self.model(images)
+        loss = self.criterion(outputs, labels)
         
-        for batch_idx, (images, labels) in enumerate(pbar):
-            images = images.to(self.device)
-            labels = labels.to(self.device)
-            
-            # Forward pass with mixed precision
-            if self.use_amp:
-                with autocast():
-                    outputs = self.model(images)
-                    loss = self.criterion(outputs, labels)
-                
-                # Backward pass
-                self.optimizer.zero_grad()
-                self.scaler.scale(loss).backward()
-                
-                # Gradient clipping
-                self.scaler.unscale_(self.optimizer)
-                torch.nn.utils.clip_grad_norm_(
-                    self.model.parameters(),
-                    self.config['training']['gradient_clip']
-                )
-                
-                self.scaler.step(self.optimizer)
-                self.scaler.update()
-            else:
-                outputs = self.model(images)
-                loss = self.criterion(outputs, labels)
-                
-                self.optimizer.zero_grad()
-                loss.backward()
-                torch.nn.utils.clip_grad_norm_(
-                    self.model.parameters(),
-                    self.config['training']['gradient_clip']
-                )
-                self.optimizer.step()
-            
-            # Learning rate scheduling
-            if self.current_step < self.warmup_steps:
-                self.warmup_scheduler.step()
-            else:
-                self.scheduler.step()
-            
-            self.current_step += 1
-            
-            # Metrics
-            running_loss += loss.item()
-            preds = torch.argmax(outputs, dim=1)
-            all_preds.extend(preds.cpu().numpy())
-            all_labels.extend(labels.cpu().numpy())
-            
-            # Update progress bar
-            pbar.set_postfix({'loss': f'{loss.item():.4f}'})
+        # Backward pass
+        self.optimizer.zero_grad()
+        loss.backward()
         
-        # Epoch metrics
-        epoch_loss = running_loss / len(train_loader)
-        epoch_precision = precision_score(all_labels, all_preds, average='binary')
-        epoch_recall = recall_score(all_labels, all_preds, average='binary')
-        epoch_f1 = f1_score(all_labels, all_preds, average='binary')
+        # Gradient clipping
+        torch.nn.utils.clip_grad_norm_(
+            self.model.parameters(),
+            self.config['training']['gradient_clip']
+        )
         
-        return epoch_loss, epoch_precision, epoch_recall, epoch_f1
+        self.optimizer.step()
+        
+        # Learning rate scheduling
+        if self.current_step < self.warmup_steps:
+            self.warmup_scheduler.step()
+        else:
+            self.scheduler.step()
+        
+        self.current_step += 1
+        
+        # Metrics
+        running_loss += loss.item()
+        preds = torch.argmax(outputs, dim=1)
+        all_preds.extend(preds.cpu().numpy())
+        all_labels.extend(labels.cpu().numpy())
+        
+        # Update progress bar with current LR
+        current_lr = self.optimizer.param_groups[0]['lr']
+        pbar.set_postfix({
+            'loss': f'{loss.item():.4f}',
+            'lr': f'{current_lr:.2e}'
+        })
+    
+    # Epoch metrics
+    epoch_loss = running_loss / len(train_loader)
+    
+    # Handle edge case where all predictions are same class
+    try:
+        epoch_precision = precision_score(all_labels, all_preds, average='binary', zero_division=0)
+        epoch_recall = recall_score(all_labels, all_preds, average='binary', zero_division=0)
+        epoch_f1 = f1_score(all_labels, all_preds, average='binary', zero_division=0)
+    except ValueError:
+        # If only one class in batch
+        epoch_precision = 0.0
+        epoch_recall = 0.0
+        epoch_f1 = 0.0
+    
+    return epoch_loss, epoch_precision, epoch_recall, epoch_f1
     
     @torch.no_grad()
     def validate(self, val_loader, epoch):
