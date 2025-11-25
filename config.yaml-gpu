@@ -1,0 +1,70 @@
+# Data Configuration
+data:
+  raw_data_path: "data/raw"
+  processed_data_path: "data/processed"
+  image_size: 384  # 384x384 for ViT, 224x224 for EfficientNet
+  train_split: 0.7
+  val_split: 0.15
+  test_split: 0.15
+  batch_size: 16
+  num_workers: 4
+
+# Model Configuration
+model:
+  architecture: "vit_large_patch16_384"  # Options: vit_large_patch16_384, efficientnetv2_l, convnext_large
+  pretrained: true
+  num_classes: 2
+  dropout: 0.3
+  use_ensemble: true
+  num_ensemble_models: 3
+
+# Training Configuration
+training:
+  epochs: 50
+  learning_rate: 1e-5
+  head_learning_rate: 1e-4
+  weight_decay: 0.01
+  warmup_epochs: 3
+  label_smoothing: 0.1
+  gradient_clip: 1.0
+  mixed_precision: true
+  early_stopping_patience: 7
+  
+# Loss Configuration
+loss:
+  type: "focal"  # Options: focal, weighted_ce
+  focal_alpha: 0.25
+  focal_gamma: 2.0
+  class_weights: [1.0, 1.0]  # [other, invoice] - adjust based on imbalance
+
+# Optimization
+optimization:
+  optimizer: "adamw"
+  scheduler: "cosine"
+  min_lr: 1e-7
+
+# Augmentation
+augmentation:
+  rotation_limit: 10
+  brightness_limit: 0.2
+  contrast_limit: 0.2
+  blur_limit: 3
+  noise_std: 0.01
+
+# Inference Configuration
+inference:
+  precision_threshold: 0.90  # Adjust for precision/recall tradeoff
+  confidence_threshold_uncertain: 0.70  # Below this = uncertain
+  batch_inference: true
+  use_tta: false  # Test Time Augmentation
+
+# Paths
+paths:
+  checkpoint_dir: "models/checkpoints"
+  tensorboard_dir: "runs"
+  results_dir: "results"
+
+# Hardware
+hardware:
+  device: "gpu"  # cuda or cpu
+  gpu_ids: [0]

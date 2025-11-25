@@ -1,0 +1,35 @@
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+env/
+*.egg-info/
+
+# Data
+data/raw/
+data/processed/
+*.png
+*.jpg
+*.jpeg
+
+# Models
+models/checkpoints/
+*.pth
+*.onnx
+
+# Results
+runs/
+results/
+*.log
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
